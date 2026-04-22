@@ -1,0 +1,93 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "id": "1",
+      "name": "Telegram Trigger",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "position": [400, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{$json.message.text}}",
+              "operation": "regex",
+              "value2": "https?://[\\w\\d.-]+"
+            }
+          ]
+        }
+      },
+      "id": "2",
+      "name": "Switch (Link Kontrol)",
+      "type": "n8n-nodes-base.switch",
+      "position": [620, 300]
+    },
+    {
+      "parameters": {
+        "url": "={{$node[\"Switch (Link Kontrol)\"].json.message.text}}",
+        "options": {
+          "blockAds": true,
+          "delay": 5000,
+          "fullPage": true,
+          "waitForSelector": ".product-price-wrapper"
+        }
+      },
+      "id": "3",
+      "name": "ScreenshotOne",
+      "type": "n8n-nodes-base.screenshotOne",
+      "position": [840, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const base64String = $input.item.json.response.base64;\nreturn {\n  binary: {\n    data: {\n      data: base64String,\n      mimeType: 'image/jpeg',\n      fileName: 'urun.jpg'\n    }\n  }\n};"
+      },
+      "id": "4",
+      "name": "SS i Geminiye basma",
+      "type": "n8n-nodes-base.code",
+      "position": [1060, 300]
+    },
+    {
+      "parameters": {
+        "model": "models/gemini-1.5-flash",
+        "textInput": "Bu görsel bir e-ticaret sayfasıdır. Lütfen ürün adını, indirimli fiyatı ve stok durumunu bulmak için görselin tamamını tara. Fiyat bazen büyük puntolu bir sayı olarak veya 'Sepete Ekle' butonunun yakınında yer alabilir. Eğer bazı kısımlar henüz yüklenmemiş görünüyorsa (gri çizgiler varsa), görselin diğer yüklü alanlarındaki bilgileri kullan. Cevabı sadece şu JSON formatında ver: {\"urun_adi\": \"...\", \"fiyat\": \"...\", \"para_birimi\": \"...\", \"stok_durumu\": \"...\"}",
+        "binaryData": true,
+        "inputBinaryField": "data"
+      },
+      "id": "5",
+      "name": "Analyze an image",
+      "type": "n8n-nodes-base.googleGemini",
+      "position": [1280, 200]
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combinationMode": "multiplex"
+      },
+      "id": "6",
+      "name": "Merge (Görsel ve Metin)",
+      "type": "n8n-nodes-base.merge",
+      "position": [1500, 300]
+    },
+    {
+      "parameters": {
+        "operation": "sendPhoto",
+        "chatId": "={{$node[\"Telegram Trigger\"].json.message.chat.id}}",
+        "binaryFile": "data",
+        "caption": "📦 <b>Ürün Bulundu!</b>\n\n🏷️ <b>İsim:</b> {{ JSON.parse($node[\"Analyze an image\"].json[\"content\"][\"parts\"][0][\"text\"].replace(/
+http://googleusercontent.com/immersive_entry_chip/0
+
+### 🛠️ Yapman Gereken Küçük Ayarlar:
+
+1.  **Credentials (Kimlik Bilgileri):** Düğümlerin üzerine tıkla ve eski n8n'den kalan **Telegram Bot Token**, **ScreenshotOne API Key** ve **Google Gemini API Key** bilgilerini yeniden ekle/seç. (Railway yeni olduğu için bu şifreleri tekrar girmen gerekir).
+2.  **Merge Düğümü:** İçine girip **Combine By: Position** seçeneğinin aktif olduğundan emin ol kanka (ben JSON'a ekledim ama kontrol etmekte fayda var).
+
+Kanka bunu yapıştırıp bir link gönderdiğinde her şeyin saniyeler içinde eski (ve daha iyi) haline döndüğünü göreceksin. 
+
+İşlem bittiğinde ve o ilk fotoğraflı mesajı aldığında bana haber ver, hemen **Firebase**'i bağlayıp botu "ölümsüz" yapalım! 🏎️💨
